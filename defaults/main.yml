@@ -26,6 +26,13 @@ haproxy_keepalived_vip: ""
 haproxy_vip_interface: eth0
 
 # Frontend settings.
+# Per-frontend keys: haproxy_frontend_name, haproxy_frontend_bind_address,
+#   haproxy_frontend_port, haproxy_frontend_mode (http|tcp), backend_name.
+# Optional advanced keys:
+#   bind_options   - appended to the `bind` line (e.g. "ssl crt /etc/ssl/site.pem")
+#   extra_options  - list of raw lines added verbatim to the frontend
+#   acls           - list of `acl ...` rule bodies
+#   use_backends   - list of `use_backend ...` bodies for content switching
 frontends: []
   #### it will be used in prod environemnt
   # - name: front-1
@@ -39,17 +46,30 @@ frontends: []
   #   haproxy_frontend_bind_address: "{{ haproxy_keepalived_vip}}"
   #   haproxy_frontend_port: 80
   #   haproxy_frontend_mode: 'http'
+  #   acls:
+  #     - "is_api path_beg /api"
+  #   use_backends:
+  #     - "backend-api if is_api"
   #   backend_name: "backend-2"
 
 
 # Backend settings.
+# Per-backend keys: haproxy_backend_name, haproxy_backend_mode (http|tcp),
+#   haproxy_backend_balance_method, haproxy_backend_servers.
+# Optional advanced keys:
+#   haproxy_backend_httpchk         - `option httpchk <value>` (or true for bare)
+#   haproxy_backend_httpchk_send    - `http-check send ...` (implies option httpchk)
+#   haproxy_backend_httpchk_expect  - `http-check expect ...`
+#   haproxy_backend_default_server  - overrides the default-server line
+#   haproxy_backend_cookie          - emit per-server cookie (default: true)
+# Per-server keys: name, address, options (appended to the `server` line).
 backends: []
- #### it will be used in prod environemnt        
+ #### it will be used in prod environemnt
   # - name: backend-1
   #   haproxy_backend_name: 'backend-1'
   #   haproxy_backend_mode: 'tcp'
   #   haproxy_backend_balance_method: 'roundrobin'
-  #   # List of backend servers. 
+  #   # List of backend servers.
   #   haproxy_backend_servers:
   #     - name: prod-k8s-1
   #       address: 192.168.10.1:8080
@@ -57,10 +77,12 @@ backends: []
   #   haproxy_backend_name: 'backend-2'
   #   haproxy_backend_mode: 'http'
   #   haproxy_backend_balance_method: 'roundrobin'
-  #   # List of backend servers. 
+  #   haproxy_backend_httpchk: 'HEAD / HTTP/1.1\r\nHost:localhost'
+  #   # List of backend servers.
   #   haproxy_backend_servers:
   #     - name: ingress-k8s-1
   #       address: 192.168.10.2:80
+  #       options: "weight 100 maxconn 200"
 
 
 # Extra global vars (see README for example usage).
@@ -70,3 +92,9 @@ haproxy_global_vars: []
 haproxy_connect_timeout: 5000
 haproxy_client_timeout: 50000
 haproxy_server_timeout: 50000
+
+# Optional reliability tuning (left undefined = HAProxy defaults).
+# haproxy_redispatch: true            # re-dispatch to another server on failure
+# haproxy_retries: 3                  # connection retries before giving up
+# haproxy_tunnel_timeout: 1h          # timeout tunnel (websockets / long-lived)
+# haproxy_queue_timeout: 30s          # timeout queue

@@ -78,6 +78,60 @@ HAProxy default timeout configurations.
 
 A list of extra global variables to add to the global configuration section inside `haproxy.cfg`.
 
+Monitoring / stats page
+
+    haproxy_monitoring_enable: true
+    haproxy_monitoring_bind_address: "127.0.0.1"
+    haproxy_monitoring_port: 8484
+    haproxy_monitoring_uri: /
+    haproxy_monitoring_refresh: 10
+    haproxy_monitoring_auth: true
+    haproxy_monitoring_user: admin
+    haproxy_monitoring_password: admin
+
+Renders a `listen stats` block. Auth is emitted only when both user and password are set and `haproxy_monitoring_auth` is true.
+
+Reliability tuning (optional, left undefined = HAProxy defaults)
+
+    haproxy_redispatch: true      # option redispatch
+    haproxy_retries: 3            # retries N
+    haproxy_tunnel_timeout: 1h    # timeout tunnel (websockets / long-lived conns)
+    haproxy_queue_timeout: 30s    # timeout queue
+
+Advanced frontend options (per item in `frontends`)
+
+    frontends:
+      - name: web
+        haproxy_frontend_name: web
+        haproxy_frontend_bind_address: "{{ haproxy_keepalived_vip }}"
+        haproxy_frontend_port: 443
+        haproxy_frontend_mode: http
+        bind_options: "ssl crt /etc/ssl/site.pem"   # appended to the bind line
+        extra_options:                               # raw lines, verbatim
+          - "option forwardfor"
+        acls:                                        # acl <body>
+          - "is_api path_beg /api"
+        use_backends:                                # use_backend <body>
+          - "backend-api if is_api"
+        backend_name: backend-web                    # default_backend (optional)
+
+Advanced backend options (per item in `backends`)
+
+    backends:
+      - name: backend-api
+        haproxy_backend_name: backend-api
+        haproxy_backend_mode: http
+        haproxy_backend_balance_method: roundrobin
+        haproxy_backend_httpchk_send: "meth GET uri /health"  # implies option httpchk
+        haproxy_backend_httpchk_expect: "status 200"
+        # or, simpler:  haproxy_backend_httpchk: 'HEAD / HTTP/1.1\r\nHost:localhost'
+        haproxy_backend_default_server: "check inter 2s fall 3 rise 2"  # overrides default
+        haproxy_backend_cookie: true                 # emit per-server cookie (default true)
+        haproxy_backend_servers:
+          - name: api-1
+            address: 192.168.10.1:8080
+            options: "weight 100 maxconn 200"        # appended to the server line
+
 Keepaleived variables
 
     haproxy_keepalived_enable: true
